@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cam</title>
+<style>
+  :root{
+    color-scheme: dark;
+    --bg:#090a0c;
+    --panel:#101216;
+    --panel2:#14171c;
+    --line:#1f242b;
+    --line2:#2a3038;
+    --text:#eef1f5;
+    --muted:#8a93a0;
+    --accent:#4f8cff;
+    --accent2:#3a78e8;
+    --ok:#32d74b;
+    --danger:#ff453a;
+    --radius:16px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{
+    margin:0;height:100%;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,Segoe UI,Roboto,sans-serif;
+    font-size:15px;overflow:hidden;-webkit-font-smoothing:antialiased;
+  }
+  button,input,select{font:inherit;color:inherit}
+  button{
+    background:var(--panel2);border:1px solid var(--line);border-radius:12px;
+    padding:10px 14px;cursor:pointer;transition:.15s;
+  }
+  button:hover{background:#1a1e24;border-color:var(--line2)}
+  button:active{transform:scale(.98)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  button.primary:hover{background:var(--accent2)}
+  button.ghost{background:transparent}
+  input[type=text],input[type=password],input[type=number],select{
+    background:#0c0e11;border:1px solid var(--line);border-radius:10px;padding:9px 10px;width:100%;
+    transition:.15s;
+  }
+  input:focus,select:focus{outline:none;border-color:var(--accent)}
+  input[type=range]{width:100%;accent-color:var(--accent)}
+  input[type=color]{
+    width:38px;height:38px;padding:0;border:1px solid var(--line);border-radius:10px;background:#0c0e11;cursor:pointer;
+  }
+  label{color:var(--muted);font-size:12px}
+  .screen{display:none;height:100%;flex-direction:column}
+  .screen.active{display:flex}
+
+  /* PIN */
+  #pin .wrap{
+    margin:auto;width:min(340px,90vw);display:flex;flex-direction:column;gap:14px;padding:28px;
+    background:var(--panel);border:1px solid var(--line);border-radius:22px;
+    box-shadow:0 20px 60px rgba(0,0,0,.5);
+  }
+  #pin h1{font-size:22px;margin:0;font-weight:600;letter-spacing:-.01em}
+  #pin .sub{color:var(--muted);font-size:13px;margin-bottom:4px}
+  #pinErr{color:var(--danger);font-size:13px;min-height:18px}
+
+  /* MENU */
+  #menu .wrap{
+    padding:22px;gap:14px;overflow:auto;max-width:540px;margin:0 auto;width:100%;
+  }
+  #menu h1{font-size:22px;margin:0 0 2px;font-weight:650;letter-spacing:-.02em}
+  .card{
+    background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    padding:16px;display:flex;flex-direction:column;gap:12px;
+  }
+  .card h2{
+    font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);
+    margin:0;font-weight:600;
+  }
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .field{display:flex;flex-direction:column;gap:6px;flex:1;min-width:110px}
+  .switch{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:10px 12px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;
+  }
+  .switch input{width:auto;accent-color:var(--accent);transform:scale(1.2)}
+  .big{width:100%;padding:16px;font-size:16px;border-radius:14px;letter-spacing:-.01em}
+
+  /* CAMERA */
+  #camera .cam{position:relative;flex:1;background:#000;overflow:hidden;display:flex;align-items:center;justify-content:center}
+  #video{width:100%;height:100%;object-fit:cover;display:block}
+  #chOverlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  .acc{position:absolute;border:2px solid rgba(79,140,255,.85);border-radius:50%;pointer-events:none;display:none}
+  .acc-label{
+    position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+    font-size:11px;color:#cfe0ff;background:rgba(0,0,0,.5);padding:2px 6px;border-radius:6px;pointer-events:none;
+  }
+  .cam-top{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;padding:12px;gap:8px}
+  .chip{
+    background:rgba(0,0,0,.55);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.12);
+    border-radius:999px;padding:8px 12px;font-size:12px;color:#e8eaed;
+  }
+  .cam-bottom{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:14px 20px;background:var(--panel);border-top:1px solid var(--line);
+  }
+  .shutter{
+    width:70px;height:70px;border-radius:50%;background:#fff;border:4px solid #555;padding:0;cursor:pointer;
+    transition:.15s;
+  }
+  .shutter:hover{transform:scale(1.04)}
+  .shutter:active{transform:scale(.94)}
+  .icon-btn{
+    width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:18px;padding:0;background:var(--panel2);
+  }
+
+  /* EDITOR */
+  #editor .ed{
+    flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:12px;
+    max-width:760px;margin:0 auto;width:100%;
+  }
+  #editCanvas{width:100%;height:auto;border-radius:14px;background:#000;touch-action:none;display:block;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap}
+  .toolbar button{padding:9px 12px;font-size:13px}
+  .toolbar button.active{background:var(--accent);border-color:var(--accent);color:#fff}
+  .label-row{display:flex;gap:8px;align-items:center;padding:8px;background:var(--panel2);border:1px solid var(--line);border-radius:12px}
+  .label-row input[type=text]{flex:1;min-width:0}
+  .label-row input[type=color]{width:34px;height:34px}
+  .label-row select{width:auto;flex:0 0 120px}
+  .label-row .sz{width:56px;text-align:center}
+  .hint{font-size:12px;color:var(--muted)}
+  .toast{
+    position:fixed;left:50%;bottom:20px;transform:translateX(-50%);
+    background:#1a1e24;border:1px solid var(--line2);border-radius:12px;padding:10px 14px;font-size:13px;
+    opacity:0;pointer-events:none;transition:.2s;z-index:99;box-shadow:0 10px 30px rgba(0,0,0,.4);
+  }
+  .toast.show{opacity:1}
+  .debug{font-family:ui-monospace,Menlo,monospace;font-size:11px;color:#9aa3ad;white-space:pre-wrap;line-height:1.6}
+</style>
+</head>
+<body>
+
+<!-- PIN -->
+<div id="pin" class="screen active">
+  <div class="wrap">
+    <h1>Вход</h1>
+    <div class="sub">Введите PIN</div>
+    <input id="pinInput" type="password" inputmode="numeric" placeholder="••••" autocomplete="off">
+    <button class="primary big" onclick="checkPin()">Войти</button>
+    <div id="pinErr"></div>
+    <div class="hint">Тестовый PIN: 1234</div>
+  </div>
+</div>
+
+<!-- MENU -->
+<div id="menu" class="screen">
+  <div class="wrap">
+    <h1>Камера</h1>
+
+    <button class="primary big" onclick="openCamera()">Снять</button>
+
+    <div class="card">
+      <h2>Превью</h2>
+      <div class="switch"><span>Прицел в превью</span><input type="checkbox" id="menuCross" checked></div>
+      <div class="field"><label>Прозрачность прицела</label><input type="range" id="chOpacity" min="0" max="100" value="80"></div>
+      <div class="field"><label>Пресет прицела</label>
+        <select id="chPreset">
+          <option value="cross">Крест</option>
+          <option value="circle">Круг с крестом</option>
+          <option value="grid">Сетка 3×3</option>
+          <option value="dot">Точка</option>
+        </select>
+      </div>
+      <div class="switch"><span>Точность в превью</span><input type="checkbox" id="menuAcc" checked></div>
+    </div>
+
+    <div class="card">
+      <h2>Подписи (до 5)</h2>
+      <div id="labelsMenu"></div>
+      <div class="hint">Заполняются до съёмки. Цвет, размер и положение можно менять.</div>
+    </div>
+
+    <div class="card">
+      <h2>Отладка</h2>
+      <div id="debug" class="debug">—</div>
+    </div>
+  </div>
+</div>
+
+<!-- CAMERA -->
+<div id="camera" class="screen">
+  <div class="cam">
+    <video id="video" autoplay playsinline muted></video>
+    <canvas id="chOverlay"></canvas>
+    <div id="accBox" class="acc"></div>
+    <div id="accLabel" class="acc-label" style="display:none"></div>
+    <div class="cam-top">
+      <button class="chip ghost" onclick="backToMenu()">← Меню</button>
+      <div class="chip" id="gpsChip">GPS: —</div>
+    </div>
+  </div>
+  <div class="cam-bottom">
+    <button class="icon-btn" onclick="switchCam()" title="Сменить камеру">⟲</button>
+    <button class="shutter" onclick="capture()" title="Снять"></button>
+    <button class="icon-btn" onclick="openSettingsFromCam()" title="Настройки">⚙</button>
+  </div>
+</div>
+
+<!-- EDITOR -->
+<div id="editor" class="screen">
+  <div class="ed">
+    <canvas id="editCanvas"></canvas>
+
+    <div class="toolbar">
+      <button id="tBrush" class="active" onclick="setTool('brush')">Кисть</button>
+      <button id="tEraser" onclick="setTool('eraser')">Ластик</button>
+      <button onclick="undo()">Undo</button>
+      <button onclick="clearDraw()">Очистить</button>
+    </div>
+    <div class="row">
+      <div class="field"><label>Цвет кисти</label><input type="color" id="brushColor" value="#ff3b30"></div>
+      <div class="field"><label>Толщина</label><input type="range" id="brushSize" min="1" max="30" value="4"></div>
+    </div>
+
+    <div class="card">
+      <h2>Наложения</h2>
+      <div class="switch"><span>Координаты</span><input type="checkbox" id="addCoords" checked></div>
+      <div class="switch"><span>Прицел</span><input type="checkbox" id="addCross" checked></div>
+      <div class="switch"><span>Точность (круг)</span><input type="checkbox" id="addAcc" checked></div>
+    </div>
+
+    <div class="row">
+      <button class="primary" style="flex:1" onclick="render()">Перерисовать</button>
+      <button style="flex:1" onclick="saveTest()">Сохранить (тест)</button>
+    </div>
+    <button class="ghost" onclick="backToCamera()">← К камере</button>
+    <div class="hint">«Сохранить» в тесте скачивает JPEG. В реальной версии — отправка в Telegram.</div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const DEFAULT_PIN = '1234';
+
+let stream = null;
+let facing = 'environment';
+let coords = null;
+let accuracy = null;
+let editImg = null;
+let strokes = [];
+let curStroke = null;
+let tool = 'brush';
+
+const LABELS = [1,2,3,4,5];
+const POS = ['br','bl','tr','tl','c'];
+const POS_NAMES = {br:'низ-право',bl:'низ-лево',tr:'верх-право',tl:'верх-лево',c:'центр'};
+
+// состояние подписей (создаётся в меню, переносится в редактор)
+const labelState = LABELS.map(i=>({
+  text: '',
+  color: '#ffffff',
+  size: 4,       // % от ширины кадра
+  pos: 'br',
+  on: true
+}));
+
+function show(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  $(id).classList.add('active');
+}
+function toast(msg){
+  const t=$('toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),1800);
+}
+
+/* ---------- PIN ---------- */
+function checkPin(){
+  const v=$('pinInput').value.trim();
+  if(v===DEFAULT_PIN){ $('pinErr').textContent=''; show('menu'); updateDebug(); }
+  else { $('pinErr').textContent='Неверный PIN'; }
+}
+$('pinInput').addEventListener('keydown', e=>{ if(e.key==='Enter') checkPin(); });
+
+/* ---------- DEBUG ---------- */
+function updateDebug(){
+  $('debug').textContent =
+`камера: ${stream?'активна':'нет'}
+facing: ${facing}
+GPS: ${coords? coords.lat.toFixed(6)+', '+coords.lon.toFixed(6) : '—'}
+точность: ${accuracy!=null? '±'+Math.round(accuracy)+' м':'—'}
+прицел: ${$('menuCross').checked?'вкл':'выкл'} / ${$('chPreset').value} / ${$('chOpacity').value}%
+кадр: ${editImg? editImg.width+'×'+editImg.height : '—'}
+штрихов: ${strokes.length}`;
+}
+
+/* ---------- MENU / LABELS ---------- */
+function buildLabelRows(){
+  const host=$('labelsMenu'); host.innerHTML='';
+  LABELS.forEach((i,idx)=>{
+    const st=labelState[idx];
+    const row=document.createElement('div'); row.className='label-row';
+    row.innerHTML=`
+      <input type="checkbox" class="lbl-on" ${st.on?'checked':''} title="Показать">
+      <input type="text" class="lbl-text" placeholder="Подпись ${i}" maxlength="60" value="${st.text}">
+      <input type="color" class="lbl-color" value="${st.color}" title="Цвет">
+      <input type="number" class="lbl-size sz" min="2" max="12" step="1" value="${st.size}" title="Размер %">
+      <select class="lbl-pos">
+        ${POS.map(p=>`<option value="${p}"${p===st.pos?' selected':''}>${POS_NAMES[p]}</option>`).join('')}
+      </select>`;
+    host.appendChild(row);
+
+    row.querySelector('.lbl-on').addEventListener('change', e=>{ labelState[idx].on=e.target.checked; });
+    row.querySelector('.lbl-text').addEventListener('input', e=>{ labelState[idx].text=e.target.value; });
+    row.querySelector('.lbl-color').addEventListener('input', e=>{ labelState[idx].color=e.target.value; });
+    row.querySelector('.lbl-size').addEventListener('input', e=>{ labelState[idx].size=+e.target.value; });
+    row.querySelector('.lbl-pos').addEventListener('change', e=>{ labelState[idx].pos=e.target.value; });
+  });
+}
+
+/* ---------- CAMERA ---------- */
+function backToMenu(){ stopCam(); show('menu'); updateDebug(); }
+function openSettingsFromCam(){ toast('Настройки — в меню'); }
+
+async function openCamera(){
+  show('camera');
+  await startCam();
+  syncCameraOverlays();
+}
+
+async function startCam(){
+  stopCam();
+  try{
+    stream = await navigator.mediaDevices.getUserMedia({
+      video:{ facingMode:facing, width:{ideal:1080}, height:{ideal:1920} },
+      audio:false
+    });
+    $('video').srcObject = stream;
+    requestLocation();
+    updateDebug();
+  }catch(e){
+    toast('Камера недоступна: '+e.message);
+    console.error(e);
+  }
+}
+function stopCam(){
+  if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; }
+  $('video').srcObject = null;
+  updateDebug();
+}
+function switchCam(){ facing = facing==='environment'?'user':'environment'; startCam(); }
+
+function requestLocation(){
+  if(!navigator.geolocation){ $('gpsChip').textContent='GPS: нет API'; return; }
+  $('gpsChip').textContent='GPS: …';
+  navigator.geolocation.getCurrentPosition(
+    p=>{
+      coords={lat:p.coords.latitude, lon:p.coords.longitude};
+      accuracy=p.coords.accuracy;
+      $('gpsChip').textContent = `GPS: ±${Math.round(accuracy)} м`;
+      syncCameraOverlays(); updateDebug();
+    },
+    err=>{ $('gpsChip').textContent='GPS: ошибка'; console.warn(err); },
+    {enableHighAccuracy:true, timeout:8000, maximumAge:5000}
+  );
+}
+
+function syncCameraOverlays(){
+  drawCrossOverlay();
+  updateAccuracyOverlay();
+  updateDebug();
+}
+
+function drawCrossOverlay(){
+  const c=$('chOverlay'), v=$('video');
+  const w=v.clientWidth||v.videoWidth, h=v.clientHeight||v.videoHeight;
+  c.width=w; c.height=h;
+  const ctx=c.getContext('2d');
+  ctx.clearRect(0,0,w,h);
+  if(!$('menuCross').checked) return;
+  const op=+$('chOpacity').value/100;
+  const preset=$('chPreset').value;
+  ctx.save(); ctx.globalAlpha=op; ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.fillStyle='#fff';
+  const cx=w/2, cy=h/2, s=Math.min(w,h)*0.06;
+  if(preset==='cross'){
+    ctx.beginPath(); ctx.moveTo(cx-s,cy); ctx.lineTo(cx+s,cy);
+    ctx.moveTo(cx,cy-s); ctx.lineTo(cx,cy+s); ctx.stroke();
+  } else if(preset==='circle'){
+    ctx.beginPath(); ctx.arc(cx,cy,s,0,Math.PI*2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx-s,cy); ctx.lineTo(cx+s,cy);
+    ctx.moveTo(cx,cy-s); ctx.lineTo(cx,cy+s); ctx.stroke();
+  } else if(preset==='grid'){
+    for(let i=1;i<3;i++){
+      ctx.beginPath(); ctx.moveTo(w*i/3,0); ctx.lineTo(w*i/3,h); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0,h*i/3); ctx.lineTo(w,h*i/3); ctx.stroke();
+    }
+  } else if(preset==='dot'){
+    ctx.beginPath(); ctx.arc(cx,cy,4,0,Math.PI*2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function updateAccuracyOverlay(){
+  const box=$('accBox'), lbl=$('accLabel');
+  if(!$('menuAcc').checked || accuracy==null){ box.style.display='none'; lbl.style.display='none'; return; }
+  const v=$('video');
+  const minSide=Math.min(v.clientWidth||1, v.clientHeight||1);
+  const r = Math.max(minSide*0.04, Math.min(minSide*0.35, accuracy/10 * minSide*0.06));
+  box.style.display='block';
+  box.style.width=box.style.height=(r*2)+'px';
+  box.style.left='50%'; box.style.top='50%'; box.style.transform='translate(-50%,-50%)';
+  lbl.style.display='block';
+  lbl.textContent='±'+Math.round(accuracy)+' м';
+}
+
+/* ---------- CAPTURE ---------- */
+function capture(){
+  const v=$('video');
+  if(!v.videoWidth){ toast('Кадр ещё не готов'); return; }
+  const c=document.createElement('canvas');
+  c.width=v.videoWidth; c.height=v.videoHeight;
+  c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+  editImg=c; strokes=[]; curStroke=null;
+  openEditor();
+}
+
+/* ---------- EDITOR ---------- */
+function openEditor(){
+  show('editor');
+  const ec=$('editCanvas');
+  ec.width=editImg.width; ec.height=editImg.height;
+  ec.onpointerdown = e=>{
+    ec.setPointerCapture(e.pointerId);
+    curStroke={tool, color:$('brushColor').value, size:+$('brushSize').value, pts:[[e.offsetX,e.offsetY]]};
+    strokes.push(curStroke);
+    redrawEditor();
+  };
+  ec.onpointermove = e=>{
+    if(!curStroke) return;
+    curStroke.pts.push([e.offsetX,e.offsetY]);
+    redrawEditor();
+  };
+  ec.onpointerup = ()=>{ curStroke=null; };
+  ec.onpointercancel = ()=>{ curStroke=null; };
+  setTool('brush');
+  redrawEditor();
+}
+
+function setTool(t){
+  tool=t;
+  $('tBrush').classList.toggle('active', t==='brush');
+  $('tEraser').classList.toggle('active', t==='eraser');
+}
+function undo(){ strokes.pop(); redrawEditor(); }
+function clearDraw(){ strokes=[]; redrawEditor(); }
+
+function drawCrossEditor(ctx,W,H){
+  const op=+$('chOpacity').value/100;
+  const preset=$('chPreset').value;
+  ctx.save(); ctx.globalAlpha=op; ctx.strokeStyle='#fff'; ctx.fillStyle='#fff';
+  ctx.lineWidth=Math.max(2,W*0.004);
+  const cx=W/2, cy=H/2, s=Math.min(W,H)*0.06;
+  if(preset==='cross'){
+    ctx.beginPath(); ctx.moveTo(cx-s,cy); ctx.lineTo(cx+s,cy);
+    ctx.moveTo(cx,cy-s); ctx.lineTo(cx,cy+s); ctx.stroke();
+  } else if(preset==='circle'){
+    ctx.beginPath(); ctx.arc(cx,cy,s,0,Math.PI*2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx-s,cy); ctx.lineTo(cx+s,cy);
+    ctx.moveTo(cx,cy-s); ctx.lineTo(cx,cy+s); ctx.stroke();
+  } else if(preset==='grid'){
+    for(let i=1;i<3;i++){
+      ctx.beginPath(); ctx.moveTo(W*i/3,0); ctx.lineTo(W*i/3,H); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0,H*i/3); ctx.lineTo(W,H*i/3); ctx.stroke();
+    }
+  } else if(preset==='dot'){
+    ctx.beginPath(); ctx.arc(cx,cy,W*0.008,0,Math.PI*2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawLabelsEditor(ctx,W,H){
+  LABELS.forEach((i,idx)=>{
+    const st=labelState[idx];
+    if(!st.on || !st.text.trim()) return;
+    const fs=Math.round(W * (st.size/100));
+    ctx.save();
+    ctx.font=`700 ${fs}px -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif`;
+    ctx.lineWidth=Math.max(3,W*0.005);
+    ctx.strokeStyle='rgba(0,0,0,.85)';
+    ctx.fillStyle=st.color;
+    const pad=Math.round(W*0.03);
+    const tw=ctx.measureText(st.text).width;
+    let x=pad, y=H-pad-fs*1.4;
+    if(st.pos==='br'){ x=W-pad-tw; y=H-pad; }
+    else if(st.pos==='bl'){ x=pad; y=H-pad; }
+    else if(st.pos==='tr'){ x=W-pad-tw; y=pad+fs; }
+    else if(st.pos==='tl'){ x=pad; y=pad+fs; }
+    else if(st.pos==='c'){ x=W/2-tw/2; y=H/2+fs/3; }
+    ctx.strokeText(st.text,x,y);
+    ctx.fillText(st.text,x,y);
+    ctx.restore();
+  });
+}
+
+function redrawEditor(){
+  if(!editImg) return;
+  const ec=$('editCanvas'); const ctx=ec.getContext('2d');
+  const W=ec.width, H=ec.height;
+  ctx.clearRect(0,0,W,H);
+  ctx.drawImage(editImg,0,0,W,H);
+
+  // точность
+  if($('addAcc').checked && accuracy!=null){
+    const r = Math.max(Math.min(W,H)*0.04, Math.min(Math.min(W,H)*0.35, accuracy/10 * Math.min(W,H)*0.06));
+    ctx.save();
+    ctx.strokeStyle='rgba(79,140,255,.85)';
+    ctx.lineWidth=Math.max(2,W*0.004);
+    ctx.beginPath(); ctx.arc(W/2,H/2,r,0,Math.PI*2); ctx.stroke();
+    ctx.restore();
+  }
+
+  // прицел
+  if($('addCross').checked){
+    drawCrossEditor(ctx,W,H);
+  }
+
+  // координаты
+  if($('addCoords').checked && coords){
+    const txt=`${coords.lat.toFixed(6)}, ${coords.lon.toFixed(6)}`;
+    const fs=Math.round(W*0.035);
+    ctx.save();
+    ctx.font=`700 ${fs}px -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif`;
+    ctx.lineWidth=Math.max(3,W*0.006);
+    ctx.strokeStyle='rgba(0,0,0,.85)';
+    ctx.fillStyle='#fff';
+    const pad=Math.round(W*0.03);
+    const y=H-pad;
+    ctx.strokeText(txt,pad,y); ctx.fillText(txt,pad,y);
+    ctx.restore();
+  }
+
+  // подписи
+  drawLabelsEditor(ctx,W,H);
+
+  // штрихи
+  strokes.forEach(s=>{
+    ctx.save();
+    ctx.lineCap='round'; ctx.lineJoin='round';
+    ctx.strokeStyle = s.tool==='eraser' ? 'rgba(0,0,0,.65)' : s.color;
+    ctx.lineWidth = s.size * (W/1080);
+    ctx.beginPath();
+    s.pts.forEach((p,i)=> i? ctx.lineTo(p[0],p[1]) : ctx.moveTo(p[0],p[1]));
+    if(s.pts.length===1){
+      ctx.arc(s.pts[0][0], s.pts[0][1], ctx.lineWidth/2, 0, Math.PI*2);
+      ctx.fillStyle=ctx.strokeStyle; ctx.fill();
+    } else ctx.stroke();
+    ctx.restore();
+  });
+}
+function render(){ redrawEditor(); toast('Перерисовано'); }
+
+function saveTest(){
+  if(!editImg){ toast('Нет кадра'); return; }
+  redrawEditor();
+  const ec=$('editCanvas');
+  ec.toBlob(b=>{
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(b);
+    a.download='photo-'+Date.now()+'.jpg';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+    toast('Сохранено (тест)');
+  },'image/jpeg',0.92);
+}
+
+function backToCamera(){
+  show('camera');
+  if(!stream) startCam();
+  syncCameraOverlays();
+}
+
+/* ---------- init ---------- */
+buildLabelRows();
+$('menuCross').addEventListener('change', syncCameraOverlays);
+$('menuAcc').addEventListener('change', syncCameraOverlays);
+$('chOpacity').addEventListener('input', ()=>{ drawCrossOverlay(); updateDebug(); });
+$('chPreset').addEventListener('change', ()=>{ drawCrossOverlay(); updateDebug(); });
+window.addEventListener('resize', ()=>{ if($('camera').classList.contains('active')) syncCameraOverlays(); });
+updateDebug();
+</script>
+</body>
+</html>
